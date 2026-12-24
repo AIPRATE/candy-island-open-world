@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>糖果岛大冒险 — 粉发独角兽的开放世界</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #35b6e8; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="糖果岛开放世界：用 WASD 或方向键走路，按 E 骑独角兽小车，按 M 看地图，跟随任务点亮灯塔"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+<script>window.__LANG = 'zh';</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
