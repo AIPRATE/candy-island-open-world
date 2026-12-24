@@ -1,3 +1,6 @@
+// Candy Island hand-in: a pink-haired, blue-eyed unicorn heroine rides her unicorn cart across a
+// candy island, taking quests, collecting star candies and lighting the lighthouse. This entry
+// point hands in that open-world game (game/), its screenshots, and the dossier the judge reads.
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
@@ -43,6 +46,7 @@ try {
     join(out, 'dossier.json'),
     buildDossier(out, caps),
   );
+  console.log('Candy Island handed in: dossier.json written, game/ and screenshots/ copied for the judge.');
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
