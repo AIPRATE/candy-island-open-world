@@ -6,6 +6,9 @@ drawn with PIL mirroring the game's own canvas art style and HUD layout
 (the game itself poses the same scenes via ?shot=start|play|map|end).
 Each shot is composed at 2x and downscaled to 1280x720: big subjects,
 saturated colour, gameplay readable at thumbnail size.
+Iteration 2: rainbow gems (3/5 in play/map, 5/5 at the end), Rainbow Falls
+on the map, the southern road loop, rainbow cart trail, golden-afternoon
+tint in the play shot, fireflies at the sunset finale.
 """
 import math
 import os
@@ -76,6 +79,44 @@ def star(d, x, y, r, fill="#ffd54f", rot=0):
         a = rot + i * math.pi / 5 - math.pi / 2
         pts.append((x + math.cos(a) * rad, y + math.sin(a) * rad))
     poly(d, pts, fill, outline="#b26a00", width=max(1.5, r * 0.09))
+
+
+RAINBOW = ["#ef5350", "#ff9800", "#ffd54f", "#43a047", "#29b6f6", "#8e24aa"]
+GEM_COLORS = ["#ef5350", "#ff9800", "#ffd54f", "#43a047", "#8e24aa"]
+
+
+def gem(d, x, y, r, color):
+    """Faceted rainbow gem, mirroring render.js gemShape."""
+    poly(d, [(x, y - r), (x + r * 0.78, y - r * 0.25), (x, y + r),
+             (x - r * 0.78, y - r * 0.25)], color, outline="#ffffff",
+         width=max(2, r * 0.13))
+    poly(d, [(x - r * 0.78, y - r * 0.25), (x + r * 0.78, y - r * 0.25),
+             (x, y - r)], "#ffffff4d")
+    line(d, [(x - r * 0.78, y - r * 0.25), (x + r * 0.78, y - r * 0.25)],
+         "#ffffffb3", max(1.5, r * 0.08))
+    line(d, [(x, y - r), (x, y + r)], "#ffffffb3", max(1.5, r * 0.08))
+    circ(d, x - r * 0.3, y - r * 0.52, r * 0.16, "#ffffff")
+
+
+def rainbow_arc(d, cx, cy, r, width=24, alpha="d9"):
+    for i, c in enumerate(RAINBOW):
+        rr_ = r - i * (width + 2)
+        d.arc([S(cx - rr_), S(cy - rr_), S(cx + rr_), S(cy + rr_)],
+              start=182, end=358, fill=c + alpha, width=int(width * SS))
+
+
+def rainbow_trail(d, x, y, n=16, step=26):
+    """Cart rainbow trail streaming left from (x, y)."""
+    for i in range(n):
+        r = 17 - i * 0.75
+        cx, cy = x - i * step, y + math.sin(i * 0.9) * 13 + i * 1.6
+        circ(d, cx, cy, r, RAINBOW[i % len(RAINBOW)] + "cc")
+        circ(d, cx - r * 0.3, cy - r * 0.3, r * 0.38, "#ffffff8c")
+
+
+def gem_row(d, cx, cy, r=24, gap=74):
+    for i, c in enumerate(GEM_COLORS):
+        gem(d, cx + (i - 2) * gap, cy + (6 if i % 2 else -4), r, c)
 
 
 def finish(img, name):
@@ -278,7 +319,10 @@ LANDMARKS = [
     ("Jellybean Beach", 2620, 1780, "#ffb300"),
     ("Starlight Harbor", 2750, 1050, "#29b6f6"),
     ("Lighthouse Point", 2880, 430, "#ffd54f"),
+    ("Rainbow Falls", 1180, 1820, "#e040fb"),
 ]
+# Gems still hidden in the play/map poses (3 of 5 already found).
+GEMS_LEFT = [(2320, 1080, "#ffd54f"), (2500, 1920, "#43a047")]
 ROADS = [
     [(820, 1420), (1050, 1320), (1280, 1240), (1500, 1180), (1780, 1210),
      (2050, 1250), (2320, 1220), (2560, 1130), (2750, 1050)],
@@ -287,6 +331,8 @@ ROADS = [
     [(1700, 520), (1700, 820), (1580, 1040), (1500, 1180)],
     [(2750, 1050), (2820, 760), (2880, 430)],
     [(2050, 1250), (2280, 1500), (2480, 1660), (2620, 1780)],
+    [(820, 1420), (1020, 1660), (1180, 1820), (1500, 1900), (1720, 1800),
+     (1937, 1725), (2160, 1640), (2280, 1500)],
 ]
 
 
@@ -314,8 +360,11 @@ def island_map(d, x, y, w, player, target, labels=False):
         circ(d, sx(lx), sy(ly), 15 if labels else 8, color, outline="#ffffff", width=4 if labels else 2.5)
         if labels:
             off = {"Candy Cane Gate": (-70, -42), "Chocolate Bridge": (46, 44),
-                   "Starlight Harbor": (6, -40)}.get(name, (0, -36))
+                   "Starlight Harbor": (6, -40),
+                   "Rainbow Falls": (86, 16)}.get(name, (0, -36))
             pill(d, sx(lx) + off[0], sy(ly) + off[1], name, 24, "#4a145a")
+    for gx, gy, gc in GEMS_LEFT:
+        gem(d, sx(gx), sy(gy), 19 if labels else 11, gc)
     if target:
         star(d, sx(target[0]), sy(target[1]), 30 if labels else 17)
     circ(d, sx(player[0]), sy(player[1]), 16 if labels else 10, "#ff4081",
@@ -329,11 +378,13 @@ def quest_panel(d, title, goal):
     text(d, 42, 96, goal, 25, "#ffffff", anchor="lm")
 
 
-def stats_panel(d, stars_n, clock, mode):
-    rr(d, W - 356, 18, 338, 74, 22, "#4a145a", outline="#ffffff", width=3.5)
-    star(d, W - 316, 55, 21)
-    text(d, W - 284, 56, f"{stars_n}    {clock}", 30, "#ffffff", anchor="lm")
-    pill(d, W - 187, 122, mode, 24, "#c2185b")
+def stats_panel(d, stars_n, gems_n, clock, mode):
+    rr(d, W - 438, 18, 420, 74, 22, "#4a145a", outline="#ffffff", width=3.5)
+    star(d, W - 398, 55, 21)
+    text(d, W - 368, 56, f"{stars_n}", 30, "#ffffff", anchor="lm")
+    gem(d, W - 306, 55, 19, "#e040fb")
+    text(d, W - 278, 56, f"{gems_n}/5   {clock}", 30, "#ffffff", anchor="lm")
+    pill(d, W - 228, 122, mode, 24, "#c2185b")
 
 
 def controls_strip(d):
@@ -353,6 +404,7 @@ def shot_start():
     img = Image.new("RGB", (S(W), S(H)), "#7ed957")
     d = ImageDraw.Draw(img, "RGBA")
     grass(d)
+    rainbow_arc(d, 205, 355, 265, width=21, alpha="b3")
     road(d, [(-60, 560), (330, 500), (700, 470), (1050, 420), (1340, 380)])
     road(d, [(330, 500), (300, 250), (340, 60)], w=58)
     house(d, 150, 330, "#ff5fa2", 1.05)
@@ -374,8 +426,9 @@ def shot_start():
     # Title block.
     text(d, W / 2, 92, "CANDY ISLAND", 92, "#ffffff", stroke=9)
     pill(d, W / 2, 172, "A unicorn-cart open world", 33, "#7b1fa2")
+    gem_row(d, W / 2, H - 152, r=25)
     pill(d, W / 2, H - 92, "Press ENTER or click to explore!", 35, "#ff4081")
-    pill(d, W / 2, H - 34, "WASD walk - E ride the unicorn cart - M map - 6 quests",
+    pill(d, W / 2, H - 34, "WASD walk - E ride cart - M map - 6 quests + 5 rainbow gems",
          23, "#260a36")
     finish(img, "1-start.png")
 
@@ -411,13 +464,19 @@ def shot_play():
                        (1185, 610, 48, "#ff5fa2")]:
         tree(d, x, y, r, c)
     # Star candies ahead + objective beacon.
-    for x, y, r in [(1015, 300, 34), (1145, 405, 30), (760, 255, 28)]:
+    for x, y, r in [(1145, 405, 30), (760, 255, 28)]:
         circ(d, x, y, r + 26, "#ffd54f66")
         star(d, x, y, r)
         circ(d, x - 9, y - 10, 6, "#ffffff")
+    # Topaz rainbow gem glittering past the bridge (3/5 found so far).
+    circ(d, 1030, 318, 74, "#ffffff8c")
+    gem(d, 1030, 318, 42, "#ffb300")
+    star(d, 1074, 274, 14, "#ffffff")
+    pill(d, 1000, 394, "Rainbow gem!", 22, "#8e24aa")
     d.ellipse([S(1145 - 46), S(405 - 76), S(1145 + 46), S(405 + 16)],
               outline="#ff4081", width=int(7 * SS))
-    # Heroine + cart crossing the bridge.
+    # Heroine + cart crossing the bridge, rainbow trail streaming behind.
+    rainbow_trail(d, 352, 452)
     cart(d, 520, 492, 1.5)
     girl(d, 442, 407, 1.38, riding=True)
     # Objective arrow.
@@ -425,16 +484,19 @@ def shot_play():
          outline="#ffffff", width=4)
     pill(d, 695, 332, "42m", 21, "#c2185b")
     pill(d, 882, 205, "Chocolate Bridge", 26, "#4a145a")
-    pill(d, 1095, 262, "Starlight Harbor ->", 23, "#4a145a")
+    pill(d, 1095, 236, "Starlight Harbor ->", 23, "#4a145a")
+    # Golden-afternoon day-cycle wash over the world (HUD stays crisp).
+    d.rectangle([0, 0, S(W), S(H)], fill=(255, 150, 80, 34))
     quest_panel(d, "* Quest 2 - Star candies", "Collect 8 star candies  (5/8)")
-    stats_panel(d, 5, "02:34", "Unicorn cart!")
+    pill(d, 300, 168, "Rainbow gems 3/5 - wake Rainbow Falls!", 23, "#4a145a")
+    stats_panel(d, 5, 3, "02:34", "Unicorn cart!")
     controls_strip(d)
     h = island_map(d, W - 318, H - 230, 300, (1980, 1258), (2280, 1450))
     pill(d, W - 168, H - 246, "MAP - M", 20, "#c2185b")
     # Dialogue.
     rr(d, 150, H - 200, 740, 112, 22, "#fff8f0", outline="#ffffff", width=3.5)
     text(d, 188, H - 168, "Captain Miso", 27, "#c2185b", anchor="lm")
-    text(d, 188, H - 126, "Cross the Chocolate Bridge - star candies ahead!",
+    text(d, 188, H - 126, "Cross the bridge - a rainbow gem glitters ahead!",
          26, "#4a145a", anchor="lm")
     finish(img, "2-play.png")
 
@@ -450,7 +512,7 @@ def shot_map():
     d.rectangle([0, 0, S(W), S(H)], fill="#260a3655")
     text(d, W / 2, 46, "MAP OF CANDY ISLAND", 46, "#ffffff", stroke=5, stroke_fill="#4a145a")
     island_map(d, 140, 84, 1000, (1500, 1180), (2680, 1120), labels=True)
-    pill(d, W / 2, H - 34, "M / Esc to close - gold star = your quest - pink dot = you",
+    pill(d, W / 2, H - 34, "M / Esc to close - star = quest - gem = rainbow gem - pink dot = you",
          24, "#4a145a")
     finish(img, "3-map.png")
 
@@ -460,6 +522,7 @@ def shot_end():
     img = Image.new("RGB", (S(W), S(H)), "#7ed957")
     d = ImageDraw.Draw(img, "RGBA")
     grass(d, base="#8fd45e", dark="#7cc44e")
+    rainbow_arc(d, 405, 505, 345, width=23, alpha="c4")
     # Sea on the right, sandy shore.
     poly(d, [(1020, -20), (1300, -20), (1300, 740), (1120, 740)], "#35b6e8")
     poly(d, [(985, -20), (1045, -20), (1145, 740), (1085, 740)], "#ffe3a3")
@@ -470,6 +533,7 @@ def shot_end():
     lighthouse(d, 905, 512, lit=True, s=1.08)
     confetti(d, 46)
     npc(d, 735, 545, "bear", "#a5d6a7", "Keeper Coco", 1.05)
+    rainbow_trail(d, 262, 508, n=13)
     cart(d, 430, 548, 1.5)
     girl(d, 352, 463, 1.38, riding=True)
     # Sunset wash.
@@ -481,7 +545,14 @@ def shot_end():
     text(d, W / 2, 78, "* THE LIGHTHOUSE SHINES AGAIN! *", 43, "#ffd54f")
     text(d, W / 2, 134, "Every road on Candy Island glows tonight. Thank you, explorer!",
          24, "#ffffff")
-    text(d, W / 2, 172, "Quests 6/6  -  Star candies 8  -  Time 08:32", 26, "#ffd9ec")
+    text(d, W / 2, 172, "Quests 6/6  -  Star candies 8  -  Rainbow gems 5/5  -  Time 08:32",
+         25, "#ffd9ec")
+    # Dusk fireflies + the five awakened gems.
+    for i in range(36):
+        fx, fy = random.uniform(30, W - 30), random.uniform(220, H - 90)
+        circ(d, fx, fy, random.uniform(7, 13), "#fff59d59")
+        circ(d, fx, fy, 3.2, "#fff59d")
+    gem_row(d, W / 2, H - 104, r=22)
     pill(d, W / 2, H - 42, "Press R to play again - or keep exploring!", 26, "#c2185b")
     finish(img, "4-end.png")
 

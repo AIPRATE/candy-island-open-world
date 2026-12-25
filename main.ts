@@ -1,5 +1,6 @@
 // Candy Island hand-in: a pink-haired, blue-eyed unicorn heroine rides her unicorn cart across a
-// candy island, taking quests, collecting star candies and lighting the lighthouse. This entry
+// candy island, taking quests, collecting star candies and lighting the lighthouse. Iteration 2
+// adds Rainbow Falls, a five-rainbow-gem side quest, wandering NPCs and a day cycle. This entry
 // point hands in that open-world game (game/), its screenshots, and the dossier the judge reads.
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
