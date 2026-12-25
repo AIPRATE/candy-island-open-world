@@ -2,7 +2,7 @@
 // minimap, full-screen map, title and sunset finale. Flat saturated candy
 // colours, big shapes and big text so gameplay reads at thumbnail size.
 
-import { WORLD, ISLAND, LANDMARKS, ROADS, NPCS, STAR_SPOTS, LAMPS, QUESTS, STR, T, riverX, BRIDGE } from './config.js';
+import { WORLD, ISLAND, LANDMARKS, ROADS, NPCS, STAR_SPOTS, LAMPS, GEMS, FALLS, QUESTS, STR, T, riverX, BRIDGE, BRIDGE2 } from './config.js';
 
 const FONT = '"Baloo 2","Comic Sans MS","Chalkboard SE",system-ui,sans-serif';
 export const font = (size, weight = 800) => `${weight} ${size}px ${FONT}`;
@@ -38,6 +38,62 @@ function star(ctx, x, y, r, color, rot = 0) {
   ctx.stroke();
 }
 
+// Faceted rainbow gem (the side-quest collectible), big and shiny.
+export function gemShape(ctx, x, y, r, color) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.lineTo(x + r * 0.78, y - r * 0.25);
+  ctx.lineTo(x, y + r);
+  ctx.lineTo(x - r * 0.78, y - r * 0.25);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.lineWidth = Math.max(2, r * 0.13);
+  ctx.strokeStyle = 'rgba(255,255,255,.95)';
+  ctx.stroke();
+  // Facets: lighter crown + centre line.
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.78, y - r * 0.25);
+  ctx.lineTo(x + r * 0.78, y - r * 0.25);
+  ctx.lineTo(x, y - r);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(255,255,255,.3)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.7)';
+  ctx.lineWidth = Math.max(1.5, r * 0.08);
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.78, y - r * 0.25); ctx.lineTo(x + r * 0.78, y - r * 0.25);
+  ctx.moveTo(x, y - r); ctx.lineTo(x, y + r);
+  ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.52, r * 0.16, 0, 6.29); ctx.fill();
+}
+
+// Day cycle: state.dayT 0..1 loops dawn -> day -> golden -> dusk -> dawn.
+// Returns [r,g,b,alpha] wash + how "dusky" it is (for fireflies).
+const DAY_KEYS = [
+  [0.00, 255, 150, 130, 0.16], [0.16, 255, 210, 160, 0.00],
+  [0.55, 255, 220, 170, 0.00], [0.74, 255, 150, 80, 0.20],
+  [0.90, 90, 50, 160, 0.30], [1.00, 255, 150, 130, 0.16],
+];
+export function dayWash(dayT) {
+  const t = ((dayT % 1) + 1) % 1;
+  for (let i = 0; i + 1 < DAY_KEYS.length; i++) {
+    const a = DAY_KEYS[i], b = DAY_KEYS[i + 1];
+    if (t >= a[0] && t <= b[0]) {
+      const f = (t - a[0]) / (b[0] - a[0]);
+      const mix = (j) => a[j] + (b[j] - a[j]) * f;
+      return { r: mix(1) | 0, g: mix(2) | 0, b: mix(3) | 0, alpha: mix(4),
+               dusk: Math.max(0, Math.min(1, (t - 0.70) / 0.2)) * (t > 0.97 ? 0.4 : 1) };
+    }
+  }
+  return { r: 255, g: 210, b: 160, alpha: 0, dusk: 0 };
+}
+export const dayIcon = (dayT) => {
+  const t = ((dayT % 1) + 1) % 1;
+  return t < 0.14 ? '🌅' : t < 0.66 ? '☀' : t < 0.84 ? '🌇' : '🌙';
+};
+
 // ---------- world pieces ----------
 function drawSeaAndIsland(ctx, cam, view, t) {
   ctx.fillStyle = '#35b6e8';
@@ -58,7 +114,8 @@ function drawSeaAndIsland(ctx, cam, view, t) {
   ctx.beginPath(); ctx.ellipse(ISLAND.cx, ISLAND.cy, ISLAND.rx - 78, ISLAND.ry - 78, 0, 0, 6.29); ctx.fill();
   const tints = [[700, 620, 430, 'rgba(67,160,71,.35)'], [820, 1420, 400, 'rgba(255,183,213,.45)'],
     [1700, 520, 380, 'rgba(206,147,216,.35)'], [2620, 1780, 430, 'rgba(255,224,130,.75)'],
-    [2750, 1050, 330, 'rgba(179,229,252,.55)'], [2880, 430, 300, 'rgba(255,213,79,.4)']];
+    [2750, 1050, 330, 'rgba(179,229,252,.55)'], [2880, 430, 300, 'rgba(255,213,79,.4)'],
+    [1180, 1820, 360, 'rgba(179,229,252,.5)']];
   for (const [x, y, r, c] of tints) {
     ctx.fillStyle = c;
     ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.72, 0, 0, 6.29); ctx.fill();
@@ -83,17 +140,19 @@ function drawRiverAndBridge(ctx) {
     ctx.quadraticCurveTo(riverX(y), y - 20, riverX(y) + 40, y);
     ctx.stroke();
   }
-  // Waffle bridge.
-  const bx = riverX(1250);
-  ctx.fillStyle = '#e8b06a';
-  rr(ctx, bx - 190, BRIDGE.y0 + 8, 380, BRIDGE.y1 - BRIDGE.y0 - 16, 22); ctx.fill();
-  ctx.strokeStyle = '#b97e35'; ctx.lineWidth = 6;
-  for (let x = bx - 160; x < bx + 180; x += 48) {
-    ctx.beginPath(); ctx.moveTo(x, BRIDGE.y0 + 14); ctx.lineTo(x, BRIDGE.y1 - 14); ctx.stroke();
+  // Waffle bridges (landmark bridge + southern loop bridge).
+  for (const bridge of [BRIDGE, BRIDGE2]) {
+    const bx = riverX((bridge.y0 + bridge.y1) / 2);
+    ctx.fillStyle = '#e8b06a';
+    rr(ctx, bx - 190, bridge.y0 + 8, 380, bridge.y1 - bridge.y0 - 16, 22); ctx.fill();
+    ctx.strokeStyle = '#b97e35'; ctx.lineWidth = 6;
+    for (let x = bx - 160; x < bx + 180; x += 48) {
+      ctx.beginPath(); ctx.moveTo(x, bridge.y0 + 14); ctx.lineTo(x, bridge.y1 - 14); ctx.stroke();
+    }
+    ctx.fillStyle = '#fff3e0';
+    rr(ctx, bx - 196, bridge.y0 - 4, 392, 20, 10); ctx.fill();
+    rr(ctx, bx - 196, bridge.y1 - 16, 392, 20, 10); ctx.fill();
   }
-  ctx.fillStyle = '#fff3e0';
-  rr(ctx, bx - 196, BRIDGE.y0 - 4, 392, 20, 10); ctx.fill();
-  rr(ctx, bx - 196, BRIDGE.y1 - 16, 392, 20, 10); ctx.fill();
 }
 
 function drawRoads(ctx) {
@@ -263,6 +322,82 @@ function beach(ctx, world) {
   }
 }
 
+// Rainbow Falls: cliff, animated waterfall, pond, and a rainbow arch that
+// brightens with every gem found (full glow + sockets filled at 5/5).
+const RAINBOW = ['#ef5350', '#ff9800', '#ffd54f', '#43a047', '#29b6f6', '#8e24aa'];
+function drawRainbowFalls(ctx, state, time) {
+  const { x, y } = FALLS;
+  const found = state.gemsTaken ? state.gemsTaken.size : 0;
+  const glow = 0.14 + found * 0.17; // 0.14 faint hint -> ~1.0 awakened
+  // Rainbow arch behind the cliff.
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, glow);
+  ctx.lineCap = 'round';
+  RAINBOW.forEach((c, i) => {
+    ctx.strokeStyle = c;
+    ctx.lineWidth = 26;
+    ctx.beginPath();
+    ctx.arc(x, y - 40, 300 - i * 27, Math.PI * 1.02, Math.PI * 1.98);
+    ctx.stroke();
+  });
+  ctx.restore();
+  // Pond.
+  ctx.fillStyle = '#4fc3f7';
+  ctx.beginPath(); ctx.ellipse(x, y + 62, 190, 62, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = '#81d4fa';
+  ctx.beginPath(); ctx.ellipse(x, y + 54, 150, 44, 0, 0, 6.29); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const rx = 46 + i * 38 + Math.sin(time * 2 + i) * 6;
+    ctx.beginPath(); ctx.ellipse(x, y + 58, rx, rx * 0.3, 0, 0.2, Math.PI - 0.2); ctx.stroke();
+  }
+  // Candy-rock cliff.
+  ctx.fillStyle = 'rgba(0,0,0,.15)';
+  ctx.beginPath(); ctx.ellipse(x + 8, y + 40, 150, 26, 0, 0, 6.29); ctx.fill();
+  for (const [dx, w, h, c] of [[-96, 104, 150, '#b39ddb'], [96, 104, 150, '#9575cd'], [0, 150, 196, '#ce93d8']]) {
+    ctx.fillStyle = c;
+    rr(ctx, x + dx - w / 2, y + 36 - h, w, h, 34); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    ctx.beginPath(); ctx.ellipse(x + dx, y + 36 - h + 12, w * 0.42, 15, 0, 0, 6.29); ctx.fill();
+  }
+  // Waterfall sheet with moving stripes + foam.
+  const grad = ctx.createLinearGradient(x, y - 160, x, y + 60);
+  grad.addColorStop(0, '#b3e5fc'); grad.addColorStop(1, '#29b6f6');
+  ctx.fillStyle = grad;
+  rr(ctx, x - 44, y - 158, 88, 216, 26); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    const fx = x - 30 + i * 20;
+    const off = (time * 150 + i * 53) % 190;
+    ctx.beginPath(); ctx.moveTo(fx, y - 150 + off); ctx.lineTo(fx, y - 108 + off); ctx.stroke();
+  }
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 6; i++) {
+    const fx = x - 58 + i * 23, fy = y + 56 + Math.sin(time * 5 + i * 1.9) * 5;
+    ctx.beginPath(); ctx.arc(fx, fy, 15, 0, 6.29); ctx.fill();
+  }
+  // Gem sockets along the arch crown: grey until found, then gem-coloured.
+  GEMS.forEach((gem, i) => {
+    const a = Math.PI * (1.22 + i * 0.14);
+    const sx = x + Math.cos(a) * 300, sy = y - 40 + Math.sin(a) * 300;
+    if (state.gemsTaken && state.gemsTaken.has(i)) gemShape(ctx, sx, sy, 27, gem.color);
+    else {
+      ctx.fillStyle = 'rgba(255,255,255,.55)';
+      ctx.beginPath(); ctx.arc(sx, sy, 17, 0, 6.29); ctx.fill();
+      ctx.strokeStyle = 'rgba(74,20,90,.5)'; ctx.lineWidth = 4; ctx.stroke();
+    }
+  });
+  if (state.rainbowUnlocked) {
+    // Sparkles raining off the awakened rainbow.
+    for (let i = 0; i < 14; i++) {
+      const a = Math.PI * (1.05 + ((i * 37) % 90) / 100);
+      const fall = (time * 60 + i * 47) % 130;
+      const sx = x + Math.cos(a) * 300, sy = y - 40 + Math.sin(a) * 300 + fall;
+      star(ctx, sx, sy, 11, RAINBOW[i % RAINBOW.length], time * 3 + i);
+    }
+  }
+}
+
 // ---------- characters ----------
 export function drawGirl(ctx, x, y, s, dir, phase, riding) {
   // Pink-haired heroine with blue eyes and a unicorn hair ornament.
@@ -396,7 +531,10 @@ export function drawCart(ctx, x, y, s, dir, phase) {
 }
 
 function drawNPC(ctx, npc, time, isTarget) {
-  const bob = Math.sin(time * 2.2 + npc.x) * 3;
+  // NPCs wander around their home spot; walking = faster, bigger bob.
+  const bob = npc.moving
+    ? Math.abs(Math.sin(time * 9 + (npc.phase || 0))) * 6
+    : Math.sin(time * 2.2 + npc.x) * 3;
   ctx.fillStyle = 'rgba(0,0,0,.16)';
   ctx.beginPath(); ctx.ellipse(npc.x, npc.y + 6, 34, 10, 0, 0, 6.29); ctx.fill();
   ctx.fillStyle = npc.color;
@@ -455,6 +593,7 @@ export function drawWorld(ctx, state, view) {
   drawSeaAndIsland(ctx, cam, view, time);
   drawRoads(ctx);
   drawRiverAndBridge(ctx);
+  drawRainbowFalls(ctx, state, time);
   for (const f of world.flowers) {
     if (f.x < cam.x - 30 || f.x > cam.x + view.w + 30 || f.y < cam.y - 30 || f.y > cam.y + view.h + 30) continue;
     ctx.fillStyle = f.color;
@@ -492,12 +631,25 @@ export function drawWorld(ctx, state, view) {
       ctx.beginPath(); ctx.arc(x - 8, y - 9 + bob, 6, 0, 6.29); ctx.fill();
     });
   }
+  // Rainbow gems still to find: big, glowing, impossible to miss.
+  GEMS.forEach((gem, i) => {
+    if (state.gemsTaken && state.gemsTaken.has(i)) return;
+    if (gem.x < cam.x - 90 || gem.x > cam.x + view.w + 90 || gem.y < cam.y - 120 || gem.y > cam.y + view.h + 90) return;
+    const bob = Math.sin(time * 2.6 + i * 1.9) * 9;
+    const g = ctx.createRadialGradient(gem.x, gem.y + bob, 4, gem.x, gem.y + bob, 72);
+    g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(gem.x, gem.y + bob, 72, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = gem.color; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.ellipse(gem.x, gem.y + 46, 34 + Math.sin(time * 3 + i) * 6, 11, 0, 0, 6.29); ctx.stroke();
+    gemShape(ctx, gem.x, gem.y + bob, 36, gem.color);
+    star(ctx, gem.x + 34, gem.y - 34 + bob, 13, '#fff', time * 3 + i);
+  });
   const sortedTrees = world.trees
     .filter((t) => t.x > cam.x - 120 && t.x < cam.x + view.w + 120 && t.y > cam.y - 160 && t.y < cam.y + view.h + 120)
     .sort((a, b) => a.y - b.y);
   for (const t of sortedTrees) if (t.y < state.player.y) lollipopTree(ctx, t, time);
   const target = questTarget(state);
-  for (const npc of NPCS) drawNPC(ctx, npc, time, target && Math.hypot(npc.x - target[0], npc.y - target[1]) < 4);
+  for (const npc of (state.npcs || NPCS)) drawNPC(ctx, npc, time, target && Math.hypot(npc.x - target[0], npc.y - target[1]) < 4);
   lighthouse(ctx, 2880, 430, state.lighthouseLit, time);
   // Player (cart under rider).
   const p = state.player;
@@ -515,7 +667,7 @@ export function drawWorld(ctx, state, view) {
   // Landmark labels (big pills) when on screen.
   for (const lm of LANDMARKS) {
     if (lm.x < cam.x - 160 || lm.x > cam.x + view.w + 160 || lm.y < cam.y - 200 || lm.y > cam.y + view.h + 80) continue;
-    const yOff = lm.id === 'lighthouse' ? -330 : lm.id === 'castle' ? -268 : lm.id === 'gate' ? -196 : -168;
+    const yOff = lm.id === 'lighthouse' ? -330 : lm.id === 'castle' ? -268 : lm.id === 'falls' ? -392 : lm.id === 'gate' ? -196 : -168;
     pill(ctx, lm.x, lm.y + yOff, `${lm.icon} ${lm.name}`, 27, 'rgba(74,20,90,.85)');
   }
   // Objective beacon.
@@ -525,14 +677,45 @@ export function drawWorld(ctx, state, view) {
     ctx.beginPath(); ctx.arc(target[0], target[1] - 30, pulse, 0, 6.29); ctx.stroke();
     star(ctx, target[0], target[1] - 118 + Math.sin(time * 4) * 8, 26, '#ffd54f', time * 2);
   }
-  // Particles.
+  // Particles: star bursts + the cart's rainbow trail (soft circles).
   for (const pt of state.particles) {
-    ctx.globalAlpha = Math.max(0, pt.life);
-    star(ctx, pt.x, pt.y, pt.r, pt.color, pt.rot);
+    ctx.globalAlpha = Math.max(0, Math.min(1, pt.life));
+    if (pt.kind === 'trail') {
+      ctx.fillStyle = pt.color;
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, 6.29); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.55)';
+      ctx.beginPath(); ctx.arc(pt.x - pt.r * 0.3, pt.y - pt.r * 0.3, pt.r * 0.38, 0, 6.29); ctx.fill();
+    } else {
+      star(ctx, pt.x, pt.y, pt.r, pt.color, pt.rot);
+    }
   }
   ctx.globalAlpha = 1;
+  // Fireflies drift in at dusk (and during the sunset finale).
+  const wash = dayWash(state.dayT ?? 0.3);
+  const dusk = Math.max(wash.dusk, state.sunset || 0);
+  if (dusk > 0.05) {
+    for (let i = 0; i < 42; i++) {
+      const fx = cam.x + ((i * 337 + Math.sin(time * 0.7 + i * 2.3) * 46) % (view.w + 80)) - 40;
+      const fy = cam.y + ((i * 211 + Math.cos(time * 0.9 + i * 1.7) * 34) % (view.h + 60)) - 30;
+      const tw = 0.45 + 0.55 * Math.abs(Math.sin(time * 2.4 + i * 2.9));
+      ctx.globalAlpha = dusk * tw;
+      const g = ctx.createRadialGradient(fx, fy, 1, fx, fy, 17);
+      g.addColorStop(0, 'rgba(255,245,150,.95)'); g.addColorStop(1, 'rgba(255,245,150,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(fx, fy, 17, 0, 6.29); ctx.fill();
+      ctx.fillStyle = '#fff59d';
+      ctx.beginPath(); ctx.arc(fx, fy, 3.4, 0, 6.29); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
   ctx.restore();
 
+  // Day-cycle wash (dawn pink -> clear noon -> golden -> dusk purple);
+  // eases off during the sunset finale so the two washes don't stack dark.
+  const washAlpha = wash.alpha * (1 - (state.sunset || 0) * 0.7);
+  if (washAlpha > 0.005) {
+    ctx.fillStyle = `rgba(${wash.r},${wash.g},${wash.b},${washAlpha})`;
+    ctx.fillRect(0, 0, view.w, view.h);
+  }
   // Sunset wash for the finale.
   if (state.sunset > 0) {
     const g = ctx.createLinearGradient(0, 0, 0, view.h);
@@ -546,6 +729,12 @@ export function drawWorld(ctx, state, view) {
 
 export function questTarget(state) {
   if (state.quest >= QUESTS.length) return null;
+  // NPC quests point at the (wandering) NPC's live position.
+  const npcQuest = { 0: 'mayor', 2: 'sailor', 4: 'fox' }[state.quest];
+  if (npcQuest && state.npcs) {
+    const npc = state.npcs.find((n) => n.id === npcQuest);
+    if (npc) return [npc.x, npc.y];
+  }
   if (state.quest === 1) {
     const next = STAR_SPOTS.findIndex((_, i) => !state.starsTaken.has(i));
     return next >= 0 ? STAR_SPOTS[next] : null;
@@ -613,10 +802,15 @@ export function drawMinimap(ctx, state, view, big = false) {
     ctx.beginPath(); ctx.arc(sx(lm.x), sy(lm.y), big ? 15 : 8, 0, 6.29); ctx.fill();
     ctx.strokeStyle = '#fff'; ctx.lineWidth = big ? 4 : 2.5; ctx.stroke();
     if (big) {
-      const off = { gate: [-86, -40], bridge: [56, 44], harbor: [8, -38] }[lm.id] ?? [0, -34];
+      const off = { gate: [-86, -40], bridge: [56, 44], harbor: [8, -38], falls: [0, 42], village: [-30, 44] }[lm.id] ?? [0, -34];
       pill(ctx, sx(lm.x) + off[0], sy(lm.y) + off[1], `${lm.icon} ${lm.name}`, 25, 'rgba(74,20,90,.88)');
     }
   }
+  // Rainbow gems still out there (◆ markers in their own colours).
+  GEMS.forEach((gem, i) => {
+    if (state.gemsTaken && state.gemsTaken.has(i)) return;
+    gemShape(ctx, sx(gem.x), sy(gem.y), big ? 19 : 11, gem.color);
+  });
   const target = questTarget(state);
   if (target) star(ctx, sx(target[0]), sy(target[1]), big ? 30 : 17, '#ffd54f', state.time * 2);
   // Player dot with white ring.
@@ -640,14 +834,26 @@ export function drawHUD(ctx, state, view) {
   if (state.quest === 1) goal += `  (${state.starsTaken.size}/8)`;
   if (state.quest === 3) goal += `  (${state.lampsLit.size}/3)`;
   wrapText(ctx, goal, 42, 94, 478, 31, 2);
-  // Stars + timer + mode, top-right.
-  panel(ctx, view.w - 356, 18, 338, 74);
-  star(ctx, view.w - 316, 55, 21, '#ffd54f');
+  // Side-quest tracker under the main quest panel.
+  const gemsFound = state.gemsTaken ? state.gemsTaken.size : 0;
+  const sideText = state.rainbowUnlocked
+    ? `🌈 ${STR.rainbowSub}`
+    : STR.gemQuest.replace('{n}', gemsFound);
+  ctx.font = font(23);
+  const sideW = ctx.measureText(sideText).width + 26;
+  pill(ctx, Math.max(278, sideW / 2 + 18), 164, sideText, 23,
+    state.rainbowUnlocked ? '#8e24aa' : 'rgba(74,20,90,.85)');
+  // Stars + gems + timer + mode, top-right.
+  panel(ctx, view.w - 438, 18, 420, 74);
+  star(ctx, view.w - 398, 55, 21, '#ffd54f');
   ctx.fillStyle = '#fff'; ctx.font = font(30);
   const mm = String(Math.floor(state.elapsed / 60)).padStart(2, '0');
   const ss = String(Math.floor(state.elapsed % 60)).padStart(2, '0');
-  ctx.fillText(`${state.totalStars}   ⏱ ${mm}:${ss}`, view.w - 284, 56);
-  pill(ctx, view.w - 187, 122, state.player.mounted ? `🦄 ${STR.riding}` : `👣 ${STR.onFoot}`, 24,
+  ctx.fillText(`${state.totalStars}`, view.w - 368, 56);
+  gemShape(ctx, view.w - 306, 55, 19, '#e040fb');
+  ctx.fillStyle = '#fff';
+  ctx.fillText(`${gemsFound}/5   ${dayIcon(state.dayT ?? 0.3)} ${mm}:${ss}`, view.w - 278, 56);
+  pill(ctx, view.w - 228, 122, state.player.mounted ? `🦄 ${STR.riding}` : `👣 ${STR.onFoot}`, 24,
        state.player.mounted ? '#c2185b' : 'rgba(74,20,90,.85)');
   // Objective arrow at screen edge / above player.
   const target = questTarget(state);
@@ -725,6 +931,12 @@ export function drawTitle(ctx, state, view) {
   ctx.fillStyle = '#fff';
   ctx.fillText(STR.title, view.w / 2, 128);
   pill(ctx, view.w / 2, 208, `🦄 ${STR.subtitle} ★`, 34, '#7b1fa2');
+  // The five rainbow gems to hunt, bobbing above the start button.
+  GEMS.forEach((gem, i) => {
+    const gx = view.w / 2 + (i - 2) * 74;
+    const gy = view.h - 228 + Math.sin(state.time * 2.6 + i * 1.9) * 7;
+    gemShape(ctx, gx, gy, 27, gem.color);
+  });
   const pulse = 1 + Math.sin(state.time * 4) * 0.045;
   ctx.save(); ctx.translate(view.w / 2, view.h - 148); ctx.scale(pulse, pulse);
   pill(ctx, 0, 0, `▶ ${STR.start}`, 36, '#ff4081');
@@ -742,17 +954,18 @@ export function drawWin(ctx, state, view) {
   const mm = String(Math.floor(state.elapsed / 60)).padStart(2, '0');
   const ss = String(Math.floor(state.elapsed % 60)).padStart(2, '0');
   ctx.fillStyle = '#ffd9ec'; ctx.font = font(27, 700);
-  ctx.fillText(`${STR.questsDone} 6/6 · ${STR.stars} ${state.totalStars} · ${STR.time} ${mm}:${ss}`, view.w / 2, 240);
+  const gemsFound = state.gemsTaken ? state.gemsTaken.size : 0;
+  ctx.fillText(`${STR.questsDone} 6/6 · ${STR.stars} ${state.totalStars} · ◆ ${STR.gems} ${gemsFound}/5${state.rainbowUnlocked ? ' 🌈' : ''} · ${STR.time} ${mm}:${ss}`, view.w / 2, 240);
   pill(ctx, view.w / 2, view.h - 70, STR.again, 26, '#c2185b');
 }
 
 export function drawHelp(ctx, view) {
   ctx.fillStyle = 'rgba(38,10,54,.72)';
   ctx.fillRect(0, 0, view.w, view.h);
-  panel(ctx, view.w / 2 - 470, view.h / 2 - 240, 940, 480, 'rgba(255,248,240,.97)');
+  panel(ctx, view.w / 2 - 470, view.h / 2 - 252, 940, 504, 'rgba(255,248,240,.97)');
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#c2185b'; ctx.font = font(46);
-  ctx.fillText(STR.helpTitle, view.w / 2, view.h / 2 - 180);
-  ctx.fillStyle = '#4a145a'; ctx.font = font(30, 700); ctx.textAlign = 'left';
-  STR.help.forEach((line, i) => ctx.fillText(`• ${line}`, view.w / 2 - 420, view.h / 2 - 108 + i * 56));
+  ctx.fillText(STR.helpTitle, view.w / 2, view.h / 2 - 192);
+  ctx.fillStyle = '#4a145a'; ctx.font = font(28, 700); ctx.textAlign = 'left';
+  STR.help.forEach((line, i) => ctx.fillText(`• ${line}`, view.w / 2 - 420, view.h / 2 - 124 + i * 52));
 }

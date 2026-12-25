@@ -37,6 +37,8 @@ export const sfx = {
   quest: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.24, 'triangle', 0.15, i * 0.1)),
   mount: () => { tone(392, 0.12, 'triangle', 0.14); tone(587, 0.16, 'triangle', 0.14, 0.09); },
   lamp: () => tone(880, 0.3, 'sine', 0.14),
+  gem: (n = 0) => { const base = 784 + n * 98; tone(base, 0.2, 'sine', 0.16); tone(base * 1.5, 0.3, 'sine', 0.13, 0.08); },
+  rainbow: () => [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.42, 'triangle', 0.15, i * 0.11)),
   win: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, 0.4, 'triangle', 0.16, i * 0.16)),
   step: () => tone(220 + Math.random() * 60, 0.05, 'sine', 0.03),
 };

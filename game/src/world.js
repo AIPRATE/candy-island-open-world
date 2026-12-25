@@ -1,6 +1,6 @@
 // World generation (seeded, deterministic) and movement collision.
 
-import { ISLAND, riverX, BRIDGE, ROADS } from './config.js';
+import { ISLAND, riverX, BRIDGE, BRIDGE2, ROADS } from './config.js';
 
 // Small seeded RNG so the island is the same every visit (and in screenshots).
 export function mulberry32(seed) {
@@ -72,16 +72,17 @@ export function solids(world) {
   const s = [
     { x: 1700, y: 500, r: 150 }, { x: 2880, y: 410, r: 78 },
     { x: 1405, y: 1180, r: 30 }, { x: 1595, y: 1180, r: 30 },
+    { x: 1180, y: 1760, r: 96 }, // Rainbow Falls cliff + pond
   ];
   for (const h of world.houses) s.push({ x: h.x, y: h.y, r: 72 });
   for (const t of world.trees) s.push({ x: t.x, y: t.y + 18, r: 20 });
   return s;
 }
 
-// Can the player stand at (x,y)? Sea and chocolate river block, bridge crosses.
+// Can the player stand at (x,y)? Sea and chocolate river block, bridges cross.
 export function walkable(x, y, solidList) {
   if (!onIsland(x, y, 46)) return false;
-  const onBridge = y > BRIDGE.y0 && y < BRIDGE.y1;
+  const onBridge = (y > BRIDGE.y0 && y < BRIDGE.y1) || (y > BRIDGE2.y0 && y < BRIDGE2.y1);
   if (!onBridge && Math.abs(x - riverX(y)) < 78) return false;
   for (const s of solidList) {
     if (Math.hypot(x - s.x, y - s.y) < s.r + 16) return false;

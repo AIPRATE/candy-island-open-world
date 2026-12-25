@@ -1,11 +1,14 @@
-// Candy Island — a unicorn-cart open world.
+// Candy Island — a pink-haired unicorn explorer's open world.
 // Walk or ride across one big candy island, follow the quest chain through
-// eight landmarks, and light the lighthouse at sunset.
+// nine landmarks, and light the lighthouse at sunset. Side quest: hunt the
+// five rainbow gems to wake Rainbow Falls (rainbow arch + fireworks).
+// NPCs wander their home spots, the day cycles dawn->dusk with fireflies,
+// and the unicorn cart leaves a rainbow trail.
 // Controls: WASD/arrows move · E/F mount cart · Shift dash · Space talk ·
 // M map · H help · P pause · N sound · R restart after winning.
 // Screenshot poses: ?shot=start|play|map|end
 
-import { WORLD, NPCS, STAR_SPOTS, LAMPS, QUESTS, STR, T } from './config.js';
+import { WORLD, NPCS, STAR_SPOTS, LAMPS, GEMS, FALLS, QUESTS, STR, T } from './config.js';
 import { buildWorld, solids, walkable } from './world.js';
 import { drawWorld, drawHUD, drawMinimap, drawTitle, drawWin, drawHelp, questTarget } from './render.js';
 import { ensureAudio, startMusic, sfx, toggleMute } from './audio.js';
@@ -38,9 +41,15 @@ const state = {
   quest: 0,
   starsTaken: new Set(),
   lampsLit: new Set(),
+  gemsTaken: new Set(),
+  rainbowUnlocked: false,
   totalStars: 0,
   lighthouseLit: false,
   sunset: 0,
+  dayT: 0.22, // day cycle 0..1 (dawn -> noon -> golden -> dusk), ~4 min loop
+  // Live NPC copies that wander around their home spots.
+  npcs: NPCS.map((n, i) => ({ ...n, homeX: n.x, homeY: n.y, tx: n.x, ty: n.y,
+                              wait: i * 0.7, moving: false, phase: i * 1.7 })),
   dialogue: null,
   banner: null,
   paused: false,
@@ -53,16 +62,16 @@ const state = {
 };
 
 const DIALOGUE = {
-  mayor: T('Welcome to Candy Island! Our lighthouse went dark — collect star candies and help us light it again!',
-           '欢迎来到糖果岛！我们的灯塔熄灭了——收集星星糖，帮我们重新点亮它吧！'),
+  mayor: T('Welcome to Candy Island! Our lighthouse went dark — and 5 rainbow gems are hidden out there. Find them to wake Rainbow Falls!',
+           '欢迎来到糖果岛！我们的灯塔熄灭了——岛上还藏着 5 颗彩虹宝石，找到它们就能唤醒彩虹瀑布！'),
   baker: T('Fresh marshmallow buns! Take this parcel to Captain Miso at the harbor, please.',
            '新鲜的棉花糖面包！请把这个包裹送到港口的味噌船长手里。'),
   sailor: T('A parcel for me? Wonderful! Light the candy lamps on your way back, sailor!',
             '给我的包裹？太棒了！回去的路上把糖果路灯都点亮吧！'),
   fox: T('You found me! The lighthouse keeper is waiting at Lighthouse Point. Ride, ride!',
          '你找到我啦！守塔人在灯塔角等你。快骑小车出发吧！'),
-  princess: T('My cupcake castle sparkles thanks to explorers like you.',
-              '多亏了你这样的探险家，我的纸杯蛋糕城堡才闪闪发光。'),
+  princess: T('A rainbow gem glitters east of my castle! Press M — gems are ◆ on your map.',
+              '城堡东边有一颗彩虹宝石在闪光！按 M 看地图，宝石标着 ◆。'),
   keeper: T('The great lamp is ready. Stand by the lighthouse and let the star candies shine!',
             '大灯已经准备好了。站在灯塔旁，让星星糖发光吧！'),
 };
@@ -95,7 +104,8 @@ function completeQuest(nextDialogue) {
 function announce() {
   if (!statusEl) return;
   const q = QUESTS[state.quest];
-  statusEl.textContent = q ? `${q.title}. ${q.goal}` : STR.win;
+  const gems = `${STR.gems} ${state.gemsTaken.size}/5`;
+  statusEl.textContent = q ? `${q.title}. ${q.goal}. ${gems}` : `${STR.win} ${gems}`;
 }
 
 // ---------- input ----------
@@ -149,7 +159,7 @@ function toggleMount() {
 }
 function interact() {
   const p = state.player;
-  for (const npc of NPCS) {
+  for (const npc of state.npcs) {
     if (Math.hypot(p.x - npc.x, p.y - npc.y) < 130) {
       say(npc.name, DIALOGUE[npc.id], 5);
       sfx.pop();
@@ -158,14 +168,65 @@ function interact() {
   }
 }
 
+// ---------- side quest: rainbow gems ----------
+function updateGems() {
+  const p = state.player;
+  GEMS.forEach((gem, i) => {
+    if (state.gemsTaken.has(i)) return;
+    if (Math.hypot(p.x - gem.x, p.y - gem.y) >= 82) return;
+    state.gemsTaken.add(i);
+    sfx.gem(state.gemsTaken.size);
+    burst(gem.x, gem.y, 30);
+    if (state.gemsTaken.size >= GEMS.length && !state.rainbowUnlocked) {
+      state.rainbowUnlocked = true;
+      sfx.rainbow();
+      banner(STR.rainbowUnlocked);
+      burst(p.x, p.y - 140, 60);
+      burst(FALLS.x, FALLS.y - 330, 60);
+      say(T('Rainbow Falls', '彩虹瀑布'), STR.rainbowSub, 6);
+    } else {
+      banner(STR.gemFound.replace('{name}', gem.name).replace('{n}', state.gemsTaken.size));
+    }
+    announce();
+  });
+}
+
+// NPCs stroll around their home spot, pausing to look around.
+function updateNPCs(dt) {
+  for (const npc of state.npcs) {
+    if (npc.wait > 0) { npc.wait -= dt; npc.moving = false; continue; }
+    const dx = npc.tx - npc.x, dy = npc.ty - npc.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 8) {
+      npc.wait = 1.2 + Math.random() * 2.6;
+      npc.moving = false;
+      const a = Math.random() * 6.28, r = 30 + Math.random() * 62;
+      npc.tx = npc.homeX + Math.cos(a) * r;
+      npc.ty = npc.homeY + Math.sin(a) * r * 0.72;
+      continue;
+    }
+    const step = 34 * dt;
+    const nx = npc.x + (dx / dist) * step;
+    const ny = npc.y + (dy / dist) * step;
+    // Allow stepping out if a tree solid overlaps the current spot.
+    if (walkable(nx, ny, solidList) || !walkable(npc.x, npc.y, solidList)) {
+      npc.x = nx; npc.y = ny; npc.moving = true;
+    }
+    else { npc.wait = 0.6; npc.tx = npc.homeX; npc.ty = npc.homeY; npc.moving = false; }
+  }
+}
+
 // ---------- quest logic ----------
 function updateQuests() {
   const p = state.player;
   const near = (x, y, r) => Math.hypot(p.x - x, p.y - y) < r;
+  const npcAt = (id) => state.npcs.find((n) => n.id === id);
   switch (state.quest) {
-    case 0:
-      if (near(880, 1360, 120)) completeQuest([NPCS[0].name, DIALOGUE.mayor]);
+    case 0: {
+      const mayor = npcAt('mayor');
+      if (near(mayor.x, mayor.y, 130)) completeQuest([NPCS[0].name, DIALOGUE.mayor]);
       break;
+    }
     case 1:
       STAR_SPOTS.forEach(([x, y], i) => {
         if (!state.starsTaken.has(i) && near(x, y, 74)) {
@@ -180,9 +241,11 @@ function updateQuests() {
         }
       });
       break;
-    case 2:
-      if (near(2680, 1120, 130)) completeQuest([NPCS[2].name, DIALOGUE.sailor]);
+    case 2: {
+      const sailor = npcAt('sailor');
+      if (near(sailor.x, sailor.y, 140)) completeQuest([NPCS[2].name, DIALOGUE.sailor]);
       break;
+    }
     case 3:
       LAMPS.forEach(([x, y], i) => {
         if (!state.lampsLit.has(i) && near(x, y, 110)) {
@@ -194,9 +257,11 @@ function updateQuests() {
         }
       });
       break;
-    case 4:
-      if (near(760, 700, 130)) completeQuest([NPCS[3].name, DIALOGUE.fox]);
+    case 4: {
+      const fox = npcAt('fox');
+      if (near(fox.x, fox.y, 140)) completeQuest([NPCS[3].name, DIALOGUE.fox]);
       break;
+    }
     case 5:
       if (near(2880, 520, 190)) {
         state.quest = 6;
@@ -220,27 +285,35 @@ function applyShot() {
     state.mode = 'title';
     p.x = 900; p.y = 1490; p.dir = 1; p.mounted = true; p.phase = 2.2;
     state.quest = 0;
+    state.dayT = 0.22;
   } else if (shot === 'play') {
     state.mode = 'play';
     p.x = 1980; p.y = 1258; p.dir = 1; p.mounted = true; p.phase = 3.4;
     state.quest = 1;
     state.starsTaken = new Set([0, 1, 2, 3, 4]);
+    state.gemsTaken = new Set([0, 1, 4]); // 3/5; topaz gem glitters past the bridge
     state.totalStars = 5;
     state.elapsed = 154;
-    say(NPCS[2].name, T('Cross the Chocolate Bridge — star candies ahead!', '穿过巧克力桥——前面有星星糖！'), 999);
+    state.dayT = 0.62; // golden afternoon
+    say(NPCS[2].name, T('Cross the Chocolate Bridge — a rainbow gem glitters ahead!', '穿过巧克力桥——前面有颗彩虹宝石在闪光！'), 999);
   } else if (shot === 'map') {
     state.mode = 'play';
     p.x = 1500; p.y = 1180; p.dir = 1; p.mounted = true;
     state.quest = 2;
+    state.gemsTaken = new Set([0, 1, 4]);
     state.totalStars = 8;
     state.elapsed = 326;
+    state.dayT = 0.3;
     state.mapOpen = true;
   } else if (shot === 'end') {
     state.mode = 'win';
     p.x = 2720; p.y = 560; p.dir = 1; p.mounted = true; p.phase = 1.4;
     state.quest = 6;
+    state.gemsTaken = new Set([0, 1, 2, 3, 4]);
+    state.rainbowUnlocked = true;
     state.totalStars = 8;
     state.elapsed = 512;
+    state.dayT = 0.85;
     state.lighthouseLit = true;
     state.sunset = 1;
     burst(2880, 250, 34);
@@ -262,12 +335,19 @@ applyShot();
 // ---------- main loop ----------
 let last = performance.now();
 let stepSoundAt = 0;
+let fireworkAt = 0;
+const TRAIL_COLORS = ['#ef5350', '#ff9800', '#ffd54f', '#43a047', '#29b6f6', '#8e24aa'];
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   state.time += dt;
   const frozen = state.paused || state.mapOpen || state.helpOpen;
 
+  if (!frozen) {
+    // The island day rolls on (title screen included, very slowly there).
+    state.dayT = (state.dayT + dt / (state.mode === 'title' ? 900 : 240)) % 1;
+    updateNPCs(dt);
+  }
   if (!frozen && state.mode !== 'title') {
     state.elapsed += state.mode === 'play' ? dt : 0;
     let mx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
@@ -291,21 +371,33 @@ function frame(now) {
       if (mx !== 0) p.dir = mx > 0 ? 1 : -1;
       p.phase += dt * (p.mounted ? 11 : 9) * dash;
       if (state.time > stepSoundAt) { sfx.step(); stepSoundAt = state.time + 0.34; }
-      if (p.mounted && Math.random() < 0.35) {
+      if (p.mounted && Math.random() < 0.85) {
+        // Rainbow trail streaming from the cart (brighter once the falls wake).
+        const ci = Math.floor(state.time * 9) % TRAIL_COLORS.length;
         state.particles.push({
-          x: p.x - p.dir * 90, y: p.y - 20 + Math.random() * 24,
-          vx: -p.dir * 40, vy: -26, r: 6 + Math.random() * 7,
-          rot: Math.random() * 6.28, color: '#ffd54f', life: 0.7,
+          kind: 'trail',
+          x: p.x - p.dir * 118, y: p.y - 34 + Math.random() * 30,
+          vx: -p.dir * (30 + Math.random() * 30), vy: -14 - Math.random() * 18,
+          r: (state.rainbowUnlocked ? 11 : 8) + Math.random() * 7,
+          rot: 0, color: TRAIL_COLORS[ci], life: state.rainbowUnlocked ? 1.15 : 0.9,
         });
       }
     }
     if (state.mode === 'play') updateQuests();
+    updateGems(); // side quest runs in play and while exploring after winning
+    // Fireworks over Rainbow Falls once awakened, when you're near enough to see.
+    if (state.rainbowUnlocked && state.time > fireworkAt &&
+        Math.hypot(p.x - FALLS.x, p.y - FALLS.y) < 980) {
+      burst(FALLS.x + (Math.random() - 0.5) * 420, FALLS.y - 360 - Math.random() * 120, 34);
+      fireworkAt = state.time + 2.4;
+    }
     if (state.lighthouseLit && state.sunset < 1) state.sunset = Math.min(1, state.sunset + dt * 0.35);
   }
   if (state.dialogue && state.time > state.dialogue.until) state.dialogue = null;
   for (const pt of state.particles) {
     pt.x += pt.vx * dt; pt.y += pt.vy * dt;
-    pt.vy += 130 * dt; pt.rot += dt * 4; pt.life -= dt * 0.85;
+    pt.vy += (pt.kind === 'trail' ? -24 : 130) * dt; // trail bubbles float up
+    pt.rot += dt * 4; pt.life -= dt * 0.85;
   }
   state.particles = state.particles.filter((pt) => pt.life > 0);
   updateCamera(shot ? 1 : 0);

@@ -1,6 +1,8 @@
 // Candy Island — world data, landmarks, quests and bilingual text.
 // One big hand-built island (3400x2400 world units) crossed on foot or by
 // unicorn cart. English by default; index-zh.html sets window.__LANG='zh'.
+// Iteration 2 (2026-12-25): Rainbow Falls + a 5-gem side quest that unlocks
+// the full rainbow and fireworks, on top of the six-quest main chain.
 
 export const LANG = (typeof window !== 'undefined' && window.__LANG === 'zh') ? 'zh' : 'en';
 export const T = (en, zh) => (LANG === 'zh' ? zh : en);
@@ -26,6 +28,8 @@ export const LANDMARKS = [
     name: T('Starlight Harbor', '星光港') },
   { id: 'lighthouse', x: 2880, y: 430,  icon: '✦', color: '#ffd54f',
     name: T('Lighthouse Point', '灯塔角') },
+  { id: 'falls',      x: 1180, y: 1820, icon: '◆', color: '#e040fb',
+    name: T('Rainbow Falls', '彩虹瀑布') },
 ];
 export const landmark = (id) => LANDMARKS.find((l) => l.id === id);
 
@@ -38,11 +42,17 @@ export const ROADS = [
   [[1700, 520], [1700, 820], [1580, 1040], [1500, 1180]],
   [[2750, 1050], [2820, 760], [2880, 430]],
   [[2050, 1250], [2280, 1500], [2480, 1660], [2620, 1780]],
+  // Southern loop: village -> Rainbow Falls -> south bridge -> beach road,
+  // so the falls are part of the route network, not a dead end.
+  [[820, 1420], [1020, 1660], [1180, 1820], [1500, 1900], [1720, 1800],
+   [1937, 1725], [2160, 1640], [2280, 1500]],
 ];
 
-// Chocolate River: a wavy north-south band; the bridge is the only crossing.
+// Chocolate River: a wavy north-south band; two waffle bridges cross it
+// (the Chocolate Bridge landmark, plus the southern loop bridge).
 export const riverX = (y) => 2050 + Math.sin(y / 330) * 130;
 export const BRIDGE = { y0: 1160, y1: 1340 };
+export const BRIDGE2 = { y0: 1640, y1: 1810 };
 
 export const NPCS = [
   { id: 'mayor', kind: 'bunny', x: 880, y: 1360, color: '#f8bbd0',
@@ -53,7 +63,7 @@ export const NPCS = [
     name: T('Captain Miso', '味噌船长') },
   { id: 'fox', kind: 'fox', x: 760, y: 700, color: '#ffab91',
     name: T('Pip the Fox', '小狐狸皮皮') },
-  { id: 'princess', kind: 'cat', x: 1860, y: 680, color: '#ce93d8',
+  { id: 'princess', kind: 'cat', x: 1900, y: 730, color: '#ce93d8',
     name: T('Princess Pudding', '布丁公主') },
   { id: 'keeper', kind: 'bear', x: 2800, y: 540, color: '#a5d6a7',
     name: T('Keeper Coco', '可可守塔人') },
@@ -65,6 +75,18 @@ export const STAR_SPOTS = [
   [2280, 1450], [2500, 1180], [1700, 1700], [2620, 1650], [1200, 1600],
 ];
 export const LAMPS = [[1500, 1100], [2050, 1175], [2750, 960]];
+
+// Side quest: five rainbow gems hidden across the districts. Collecting
+// them all wakes Rainbow Falls — full rainbow arch, fireworks, and a
+// brighter rainbow trail behind the unicorn cart. Marked ◆ on the map.
+export const FALLS = { x: 1180, y: 1820 };
+export const GEMS = [
+  { x: 600,  y: 500,  color: '#ef5350', name: T('Ruby gem', '红宝石') },
+  { x: 1980, y: 560,  color: '#ff9800', name: T('Amber gem', '琥珀宝石') },
+  { x: 2320, y: 1080, color: '#ffd54f', name: T('Topaz gem', '黄玉宝石') },
+  { x: 2500, y: 1920, color: '#43a047', name: T('Emerald gem', '绿宝石') },
+  { x: 560,  y: 1650, color: '#8e24aa', name: T('Amethyst gem', '紫水晶宝石') },
+];
 
 export const QUESTS = [
   { title: T('Quest 1 · Say hello', '任务 1 · 打个招呼'),
@@ -98,7 +120,12 @@ export const STR = {
   onFoot: T('On foot', '步行'),
   riding: T('Unicorn cart!', '独角兽小车！'),
   mapTitle: T('MAP OF CANDY ISLAND', '糖果岛地图'),
-  mapHint: T('M / Esc to close · ★ = your quest', 'M / Esc 关闭 · ★ = 当前任务'),
+  mapHint: T('M / Esc to close · ★ = quest · ◆ = rainbow gem', 'M / Esc 关闭 · ★ = 当前任务 · ◆ = 彩虹宝石'),
+  gems: T('Rainbow gems', '彩虹宝石'),
+  gemQuest: T('◆ Rainbow gems {n}/5 — wake Rainbow Falls!', '◆ 彩虹宝石 {n}/5 — 唤醒彩虹瀑布！'),
+  gemFound: T('◆ {name} found! Rainbow gems {n}/5', '◆ 找到{name}！彩虹宝石 {n}/5'),
+  rainbowUnlocked: T('🌈 RAINBOW FALLS AWAKENS!', '🌈 彩虹瀑布苏醒啦！'),
+  rainbowSub: T('All 5 gems shine — fireworks over the falls!', '5 颗宝石全部发光——瀑布上空放烟花啦！'),
   win: T('THE LIGHTHOUSE SHINES AGAIN!', '灯塔重新亮起来啦！'),
   winSub: T('Every road on Candy Island glows tonight. Thank you, explorer!',
             '今晚糖果岛的每条路都亮晶晶的。谢谢你，小探险家！'),
@@ -112,6 +139,7 @@ export const STR = {
     T('M — island map · P — pause · N — sound on/off', 'M — 岛屿地图 · P — 暂停 · N — 开关声音'),
     T('Follow the pink arrow and the quest tracker (top left).', '跟着粉色箭头和左上角的任务提示走。'),
     T('Finish all 6 quests to light the lighthouse at sunset!', '完成全部 6 个任务，在夕阳下点亮灯塔！'),
+    T('Side quest: find 5 ◆ rainbow gems (◆ on the map) to wake Rainbow Falls!', '支线：找齐 5 颗 ◆ 彩虹宝石（地图上有 ◆ 标记），唤醒彩虹瀑布！'),
   ],
   time: T('Time', '用时'),
   questsDone: T('Quests', '任务'),
