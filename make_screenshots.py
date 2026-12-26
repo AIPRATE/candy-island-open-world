@@ -9,6 +9,9 @@ saturated colour, gameplay readable at thumbnail size.
 Iteration 2: rainbow gems (3/5 in play/map, 5/5 at the end), Rainbow Falls
 on the map, the southern road loop, rainbow cart trail, golden-afternoon
 tint in the play shot, fireflies at the sunset finale.
+Iteration 3: the tenth landmark, the Candy Ferris Wheel (wheel icon + label
+on the map), candy hot-air balloons drifting through the start / play / end
+shots, district tints + tree dots + compass on the map, drifting petals.
 """
 import math
 import os
@@ -310,11 +313,41 @@ def npc(d, x, y, kind, color, name, s=1.0):
     pill(d, x, y + 32 * s, name, 21 * s, "#4a145a")
 
 
+def balloon(d, x, y, s=1.0, colors=("#ff5fa2", "#ffd54f", "#4fc3f7")):
+    """Candy hot-air balloon, mirroring render.js drawBalloon."""
+    ell(d, x + 54 * s, y + 248 * s, 62 * s, 17 * s, "#00000022")
+    circ(d, x, y, 84 * s, colors[0])
+    ell(d, x, y, 52 * s, 84 * s, colors[1])
+    ell(d, x, y, 24 * s, 84 * s, colors[2])
+    ell(d, x - 34 * s, y - 38 * s, 26 * s, 40 * s, "#ffffff59")
+    d.ellipse([S(x - 84 * s), S(y - 84 * s), S(x + 84 * s), S(y + 84 * s)],
+              outline="#4a145a59", width=int(4 * s * SS))
+    star(d, x, y - 6 * s, 24 * s)
+    poly(d, [(x - 34 * s, y + 72 * s), (x + 34 * s, y + 72 * s),
+             (x + 18 * s, y + 104 * s), (x - 18 * s, y + 104 * s)], colors[0])
+    for dx in (-17, 17):
+        line(d, [(x + dx * s, y + 100 * s), (x + dx * 1.5 * s, y + 132 * s)],
+             "#6d3f16", 5 * s)
+    rr(d, x - 30 * s, y + 130 * s, 60 * s, 44 * s, 10 * s, "#b97e35")
+    rr(d, x - 30 * s, y + 130 * s, 60 * s, 13 * s, 6 * s, "#8d5a2b")
+    star(d, x, y + 154 * s, 11 * s)
+
+
+def petals(d, n=16, seed=7):
+    """Drifting candy petals, mirroring render.js drawPetals."""
+    rng = random.Random(seed)
+    for _ in range(n):
+        x, y = rng.uniform(20, W - 20), rng.uniform(20, H - 20)
+        c = rng.choice(["#ff9ecb", "#ffd54f", "#ffffff", "#b3e5fc", "#f8bbd0"])
+        ell(d, x, y, rng.uniform(6, 10), rng.uniform(3.5, 5.5), c + "99")
+
+
 LANDMARKS = [
     ("Marshmallow Village", 820, 1420, "#ff8fab"),
     ("Lollipop Forest", 700, 620, "#43a047"),
     ("Cupcake Castle", 1700, 520, "#ab47bc"),
     ("Candy Cane Gate", 1500, 1180, "#ef5350"),
+    ("Candy Ferris Wheel", 1080, 900, "#ff4081"),
     ("Chocolate Bridge", 2050, 1250, "#8d5a2b"),
     ("Jellybean Beach", 2620, 1780, "#ffb300"),
     ("Starlight Harbor", 2750, 1050, "#29b6f6"),
@@ -343,6 +376,28 @@ def island_map(d, x, y, w, player, target, labels=False):
     rr(d, x - 10, y - 10, w + 20, h + 20, 24, "#35b6e8", outline="#ffffff", width=3.5)
     ell(d, sx(1700), sy(1200), 1620 / 3400 * w, 1100 / 2400 * h, "#ffe3a3")
     ell(d, sx(1700), sy(1200), 1542 / 3400 * w, 1022 / 2400 * h, "#7ed957")
+    if labels:
+        # District tints + lollipop-tree dots: no meadow reads as empty.
+        for tx, ty, tr, tc in [(700, 620, 430, "#43a04740"), (820, 1420, 400, "#ffb7d54d"),
+                               (1700, 520, 380, "#ce93d840"), (2620, 1780, 430, "#ffe08280"),
+                               (2750, 1050, 330, "#b3e5fc59"), (2880, 430, 300, "#ffd54f40"),
+                               (1180, 1820, 360, "#b3e5fc4d"), (1080, 900, 300, "#ff9ecb40")]:
+            ell(d, sx(tx), sy(ty), tr / 3400 * w, tr * 0.72 / 2400 * h, tc)
+        rng = random.Random(20261226)
+        placed = 0
+        while placed < 110:
+            wx = rng.uniform(330, 3100)
+            wy = 300 + rng.uniform(0, 640) if placed < 70 else rng.uniform(260, 2160)
+            if placed >= 70:
+                wx = rng.uniform(300, 3100)
+            dx, dy = (wx - 1700) / 1542, (wy - 1200) / 1022
+            if dx * dx + dy * dy > 0.92 or abs(wx - (2050 + math.sin(wy / 330) * 130)) < 130:
+                continue
+            if math.hypot(wx - 1080, wy - 900) < 260:
+                continue
+            circ(d, sx(wx), sy(wy), 5.5, rng.choice(CANDY))
+            circ(d, sx(wx) - 2, sy(wy) - 2, 2.0, "#ffffffd9")
+            placed += 1
     river = [(sx(2050 + math.sin(wy / 330) * 130), sy(wy)) for wy in range(140, 2300, 80)]
     line(d, river, "#8d5a2b", 17 if labels else 7)
     for rd in ROADS:
@@ -357,14 +412,49 @@ def island_map(d, x, y, w, player, target, labels=False):
                          (ax + (bx - ax) * t1, ay + (by - ay) * t1)],
                      "#ff5fa2", 4 if labels else 2)
     for name, lx, ly, color in LANDMARKS:
-        circ(d, sx(lx), sy(ly), 15 if labels else 8, color, outline="#ffffff", width=4 if labels else 2.5)
+        if name == "Candy Ferris Wheel" and labels:
+            # The wheel itself on the map: pink rim, spokes, candy cabins.
+            fx, fy, fr = sx(lx), sy(ly), 30
+            d.ellipse([S(fx - fr), S(fy - fr), S(fx + fr), S(fy + fr)],
+                      outline="#ff4081", width=int(6 * SS))
+            for i in range(4):
+                a = 0.5 + i * math.pi / 2
+                line(d, [(fx + math.cos(a) * fr, fy + math.sin(a) * fr),
+                         (fx - math.cos(a) * fr, fy - math.sin(a) * fr)],
+                     "#fffffff2", 3.5)
+            for i in range(8):
+                a = 0.5 + i * math.pi / 4
+                circ(d, fx + math.cos(a) * fr, fy + math.sin(a) * fr, 7.5,
+                     CANDY[i % len(CANDY)], outline="#ffffff", width=2.5)
+            star(d, fx, fy, 11)
+        else:
+            circ(d, sx(lx), sy(ly), 15 if labels else 8, color, outline="#ffffff", width=4 if labels else 2.5)
         if labels:
-            off = {"Candy Cane Gate": (-70, -42), "Chocolate Bridge": (46, 44),
-                   "Starlight Harbor": (6, -40),
+            off = {"Candy Cane Gate": (-120, -16), "Chocolate Bridge": (46, 44),
+                   "Starlight Harbor": (6, -40), "Candy Ferris Wheel": (0, -52),
                    "Rainbow Falls": (86, 16)}.get(name, (0, -36))
             pill(d, sx(lx) + off[0], sy(ly) + off[1], name, 24, "#4a145a")
     for gx, gy, gc in GEMS_LEFT:
         gem(d, sx(gx), sy(gy), 19 if labels else 11, gc)
+    if labels:
+        # Balloon icons where the balloons drift + a compass rose.
+        for bx0, by0, c0, c1 in [(1420, 1450, "#ff5fa2", "#ffd54f"),
+                                 (2050, 1010, "#ba68c8", "#ff8a65"),
+                                 (3020, 620, "#4fc3f7", "#ff5fa2"),
+                                 (620, 1980, "#81c784", "#ffd54f")]:
+            bx, by = sx(bx0), sy(by0)
+            circ(d, bx, by, 17, c0)
+            ell(d, bx, by, 9, 17, c1)
+            rr(d, bx - 7, by + 20, 14, 11, 3, "#b97e35")
+        cxp, cyp = x + w - 58, y + h - 175
+        circ(d, cxp, cyp, 42, "#4a145ad9", outline="#ffffff", width=3.5)
+        for i in range(4):
+            a = i * math.pi / 2 - math.pi / 2
+            poly(d, [(cxp + math.cos(a) * 34, cyp + math.sin(a) * 34),
+                     (cxp + math.cos(a + 2.2) * 11, cyp + math.sin(a + 2.2) * 11),
+                     (cxp + math.cos(a - 2.2) * 11, cyp + math.sin(a - 2.2) * 11)],
+                 "#ff4081" if i == 0 else "#ffd54f")
+        text(d, cxp, cyp - 50, "N", 24, "#ffffff")
     if target:
         star(d, sx(target[0]), sy(target[1]), 30 if labels else 17)
     circ(d, sx(player[0]), sy(player[1]), 16 if labels else 10, "#ff4081",
@@ -418,6 +508,9 @@ def shot_start():
         tree(d, x, y, r, c)
     npc(d, 255, 478, "bunny", "#f8bbd0", "Mayor Mochi", 1.05)
     npc(d, 1015, 452, "bear", "#d7a86e", "Baker Bruno", 0.95)
+    # A candy balloon drifts past Cupcake Castle, top-right corner.
+    balloon(d, 1178, 92, 0.66)
+    petals(d, 14, seed=11)
     # Heroine riding her unicorn cart, big in the middle of the road.
     cart(d, 610, 520, 1.55)
     girl(d, 530, 432, 1.42, riding=True)
@@ -425,7 +518,7 @@ def shot_start():
     pill(d, 1148, 228, "Cupcake Castle", 22, "#4a145a")
     # Title block.
     text(d, W / 2, 92, "CANDY ISLAND", 92, "#ffffff", stroke=9)
-    pill(d, W / 2, 172, "A unicorn-cart open world", 33, "#7b1fa2")
+    pill(d, W / 2, 172, "A unicorn-cart open world - 10 landmarks!", 33, "#7b1fa2")
     gem_row(d, W / 2, H - 152, r=25)
     pill(d, W / 2, H - 92, "Press ENTER or click to explore!", 35, "#ff4081")
     pill(d, W / 2, H - 34, "WASD walk - E ride cart - M map - 6 quests + 5 rainbow gems",
@@ -485,6 +578,9 @@ def shot_play():
     pill(d, 695, 332, "42m", 21, "#c2185b")
     pill(d, 882, 205, "Chocolate Bridge", 26, "#4a145a")
     pill(d, 1095, 236, "Starlight Harbor ->", 23, "#4a145a")
+    # A candy balloon drifts over the bridge, filling the top-centre sky.
+    balloon(d, 690, 126, 0.72, colors=("#ba68c8", "#ff8a65", "#81c784"))
+    petals(d, 14, seed=23)
     # Golden-afternoon day-cycle wash over the world (HUD stays crisp).
     d.rectangle([0, 0, S(W), S(H)], fill=(255, 150, 80, 34))
     quest_panel(d, "* Quest 2 - Star candies", "Collect 8 star candies  (5/8)")
@@ -531,6 +627,8 @@ def shot_end():
                        (470, 190, 48, "#ffd54f"), (120, 640, 46, "#4fc3f7")]:
         tree(d, x, y, r, c)
     lighthouse(d, 905, 512, lit=True, s=1.08)
+    # A candy balloon sails over the sea beside the lit lighthouse.
+    balloon(d, 1152, 402, 0.8, colors=("#4fc3f7", "#ff5fa2", "#ffd54f"))
     confetti(d, 46)
     npc(d, 735, 545, "bear", "#a5d6a7", "Keeper Coco", 1.05)
     rainbow_trail(d, 262, 508, n=13)
