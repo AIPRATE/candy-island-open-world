@@ -1,6 +1,6 @@
 // World generation (seeded, deterministic) and movement collision.
 
-import { ISLAND, riverX, BRIDGE, BRIDGE2, ROADS } from './config.js';
+import { ISLAND, riverX, BRIDGE, BRIDGE2, ROADS, FERRIS } from './config.js';
 
 // Small seeded RNG so the island is the same every visit (and in screenshots).
 export function mulberry32(seed) {
@@ -45,6 +45,7 @@ export function buildWorld() {
     const y = inForest ? 300 + rnd() * 640 : 260 + rnd() * 1900;
     if (!onIsland(x, y, 90) || distToRoads(x, y) < 95) continue;
     if (Math.abs(x - riverX(y)) < 130) continue;
+    if (Math.hypot(x - FERRIS.x, y - FERRIS.y) < 245) continue; // ferris plaza
     if (trees.some((t) => Math.hypot(t.x - x, t.y - y) < 105)) continue;
     trees.push({ x, y, r: 34 + rnd() * 26, color: CANDY[(rnd() * CANDY.length) | 0], phase: rnd() * 6.28 });
   }
@@ -73,6 +74,7 @@ export function solids(world) {
     { x: 1700, y: 500, r: 150 }, { x: 2880, y: 410, r: 78 },
     { x: 1405, y: 1180, r: 30 }, { x: 1595, y: 1180, r: 30 },
     { x: 1180, y: 1760, r: 96 }, // Rainbow Falls cliff + pond
+    { x: FERRIS.x, y: FERRIS.y + 185, r: 72 }, // ferris wheel legs + booth
   ];
   for (const h of world.houses) s.push({ x: h.x, y: h.y, r: 72 });
   for (const t of world.trees) s.push({ x: t.x, y: t.y + 18, r: 20 });

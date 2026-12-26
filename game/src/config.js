@@ -3,6 +3,9 @@
 // unicorn cart. English by default; index-zh.html sets window.__LANG='zh'.
 // Iteration 2 (2026-12-25): Rainbow Falls + a 5-gem side quest that unlocks
 // the full rainbow and fireworks, on top of the six-quest main chain.
+// Iteration 3 (2026-12-26): a tenth landmark, the turning Candy Ferris
+// Wheel, plus candy hot-air balloons drifting over the island and drifting
+// candy petals, so the meadows between districts feel alive.
 
 export const LANG = (typeof window !== 'undefined' && window.__LANG === 'zh') ? 'zh' : 'en';
 export const T = (en, zh) => (LANG === 'zh' ? zh : en);
@@ -20,6 +23,8 @@ export const LANDMARKS = [
     name: T('Cupcake Castle', '纸杯蛋糕城堡') },
   { id: 'gate',       x: 1500, y: 1180, icon: '∩', color: '#ef5350',
     name: T('Candy Cane Gate', '拐杖糖大门') },
+  { id: 'ferris',     x: 1080, y: 900,  icon: '◎', color: '#ff4081',
+    name: T('Candy Ferris Wheel', '糖果摩天轮') },
   { id: 'bridge',     x: 2050, y: 1250, icon: '≋', color: '#8d5a2b',
     name: T('Chocolate Bridge', '巧克力桥') },
   { id: 'beach',      x: 2620, y: 1780, icon: '☀', color: '#ffb300',
@@ -32,6 +37,16 @@ export const LANDMARKS = [
     name: T('Rainbow Falls', '彩虹瀑布') },
 ];
 export const landmark = (id) => LANDMARKS.find((l) => l.id === id);
+
+// The Candy Ferris Wheel (hub centre; the wheel turns all day, cabins stay
+// upright) and the candy hot-air balloons that drift over the island.
+export const FERRIS = { x: 1080, y: 900, r: 175 };
+export const BALLOONS = [
+  { x: 1420, y: 1450, s: 1.0, phase: 0.0, colors: ['#ff5fa2', '#ffd54f', '#4fc3f7'] },
+  { x: 2050, y: 1010, s: 0.9, phase: 2.2, colors: ['#ba68c8', '#ff8a65', '#81c784'] },
+  { x: 3020, y: 620,  s: 0.95, phase: 4.1, colors: ['#4fc3f7', '#ff5fa2', '#ffd54f'] },
+  { x: 620,  y: 1980, s: 0.85, phase: 5.3, colors: ['#81c784', '#ffd54f', '#ff5fa2'] },
+];
 
 // Road network: cream paths joining every landmark (the visible route).
 export const ROADS = [
@@ -111,7 +126,7 @@ export const QUESTS = [
 
 export const STR = {
   title: T('CANDY ISLAND', '糖果岛大冒险'),
-  subtitle: T('A unicorn-cart open world', '粉发独角兽的开放世界'),
+  subtitle: T('A unicorn-cart open world · 10 landmarks', '粉发独角兽的开放世界 · 10 个地标'),
   start: T('Press ENTER or click to explore!', '按回车或点击，开始探索！'),
   how: T('WASD / arrows walk · E ride the unicorn cart · Shift dash · M map · H help',
          'WASD / 方向键走路 · E 骑独角兽小车 · Shift 疾跑 · M 地图 · H 帮助'),

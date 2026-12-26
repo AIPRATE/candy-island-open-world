@@ -2,7 +2,7 @@
 // minimap, full-screen map, title and sunset finale. Flat saturated candy
 // colours, big shapes and big text so gameplay reads at thumbnail size.
 
-import { WORLD, ISLAND, LANDMARKS, ROADS, NPCS, STAR_SPOTS, LAMPS, GEMS, FALLS, QUESTS, STR, T, riverX, BRIDGE, BRIDGE2 } from './config.js';
+import { WORLD, ISLAND, LANDMARKS, ROADS, NPCS, STAR_SPOTS, LAMPS, GEMS, FALLS, FERRIS, BALLOONS, QUESTS, STR, T, riverX, BRIDGE, BRIDGE2 } from './config.js';
 
 const FONT = '"Baloo 2","Comic Sans MS","Chalkboard SE",system-ui,sans-serif';
 export const font = (size, weight = 800) => `${weight} ${size}px ${FONT}`;
@@ -398,6 +398,165 @@ function drawRainbowFalls(ctx, state, time) {
   }
 }
 
+// The Candy Ferris Wheel: a big turning wheel with eight candy cabins that
+// stay upright, blinking rim lights, bunting and a ticket booth. The tenth
+// landmark, in the meadow between the village, the forest and the gate.
+const CABIN_COLORS = ['#ff5fa2', '#ffd54f', '#4fc3f7', '#81c784',
+                      '#ba68c8', '#ff8a65', '#f06292', '#4db6ac'];
+function drawFerrisWheel(ctx, time) {
+  const { x, y, r } = FERRIS;
+  const ground = y + r + 34;
+  const angle = time * 0.16;
+  // Plaza + shadow.
+  ctx.fillStyle = 'rgba(255,227,163,.8)';
+  ctx.beginPath(); ctx.ellipse(x, ground + 16, r * 0.92, 44, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.14)';
+  ctx.beginPath(); ctx.ellipse(x + 14, ground + 20, r * 0.8, 30, 0, 0, 6.29); ctx.fill();
+  // A-frame legs.
+  ctx.strokeStyle = '#7b1fa2'; ctx.lineWidth = 17; ctx.lineCap = 'round';
+  for (const dx of [-118, 118]) {
+    ctx.beginPath(); ctx.moveTo(x + dx, ground + 8); ctx.lineTo(x, y); ctx.stroke();
+  }
+  ctx.strokeStyle = '#ff9ecb'; ctx.lineWidth = 7;
+  for (const dx of [-118, 118]) {
+    ctx.beginPath(); ctx.moveTo(x + dx, ground + 8); ctx.lineTo(x, y); ctx.stroke();
+  }
+  // Rim (double ring) + spokes, turning slowly.
+  ctx.strokeStyle = '#ff4081'; ctx.lineWidth = 13;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 6.29); ctx.stroke();
+  ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.arc(x, y, r - 26, 0, 6.29); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = 7;
+  for (let i = 0; i < 8; i++) {
+    const a = angle + (i * Math.PI) / 4;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.stroke();
+  }
+  // Blinking rim lights.
+  for (let i = 0; i < 24; i++) {
+    const a = angle + (i * Math.PI) / 12;
+    const on = Math.sin(time * 4 + i * 1.7) > -0.2;
+    ctx.fillStyle = on ? CABIN_COLORS[i % CABIN_COLORS.length] : '#fff3e0';
+    ctx.beginPath();
+    ctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, on ? 10 : 7, 0, 6.29);
+    ctx.fill();
+  }
+  // Cabins hang upright from the rim points.
+  for (let i = 0; i < 8; i++) {
+    const a = angle + (i * Math.PI) / 4;
+    const cx = x + Math.cos(a) * r, cy = y + Math.sin(a) * r;
+    ctx.strokeStyle = '#6a1b9a'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy + 20); ctx.stroke();
+    ctx.fillStyle = CABIN_COLORS[i];
+    rr(ctx, cx - 31, cy + 20, 62, 48, 16); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.moveTo(cx - 36, cy + 24); ctx.quadraticCurveTo(cx, cy - 4, cx + 36, cy + 24);
+    ctx.quadraticCurveTo(cx, cy + 12, cx - 36, cy + 24); ctx.fill();
+    ctx.fillStyle = '#b3e5fc';
+    rr(ctx, cx - 20, cy + 32, 40, 24, 10); ctx.fill();
+    star(ctx, cx, cy + 44, 10, '#ffd54f');
+  }
+  // Hub star.
+  ctx.fillStyle = '#7b1fa2';
+  ctx.beginPath(); ctx.arc(x, y, 34, 0, 6.29); ctx.fill();
+  star(ctx, x, y, 25, '#ffd54f', time * 0.8);
+  // Ticket booth + bunting flags to the plaza corners.
+  ctx.fillStyle = '#fff8f0';
+  rr(ctx, x - 46, ground - 52, 92, 66, 14); ctx.fill();
+  ctx.fillStyle = '#ff5fa2';
+  ctx.beginPath();
+  ctx.moveTo(x - 56, ground - 46); ctx.quadraticCurveTo(x, ground - 96, x + 56, ground - 46);
+  ctx.quadraticCurveTo(x, ground - 66, x - 56, ground - 46); ctx.fill();
+  star(ctx, x, ground - 58, 13, '#ffd54f');
+  ctx.fillStyle = '#8d5a2b';
+  rr(ctx, x - 17, ground - 34, 34, 48, 13); ctx.fill();
+  for (const sign of [-1, 1]) {
+    const x0 = x + sign * 44, y0 = ground - 78;
+    const x1 = x + sign * 205, y1 = ground - 30;
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo((x0 + x1) / 2, Math.max(y0, y1) + 34, x1, y1); ctx.stroke();
+    for (let i = 1; i < 7; i++) {
+      const t = i / 7;
+      const fx = x0 + (x1 - x0) * t;
+      const fy = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * (Math.max(y0, y1) + 34) + t * t * y1;
+      ctx.fillStyle = CABIN_COLORS[(i + (sign > 0 ? 3 : 0)) % CABIN_COLORS.length];
+      ctx.beginPath();
+      ctx.moveTo(fx - 13, fy); ctx.lineTo(fx + 13, fy); ctx.lineTo(fx, fy + 26);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.strokeStyle = '#6a1b9a'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x1, y1 + 66); ctx.lineTo(x1, y1); ctx.stroke();
+    star(ctx, x1, y1 - 10, 13, '#ffd54f', time + sign);
+  }
+}
+
+// Candy hot-air balloons drifting over the island (striped envelope, basket,
+// soft shadow on the ground far below to sell the height).
+function drawBalloon(ctx, bx, by, s, colors, time, phase) {
+  const bob = Math.sin(time * 0.55 + phase) * 13;
+  const y = by + bob;
+  ctx.fillStyle = 'rgba(0,0,0,.13)';
+  ctx.beginPath(); ctx.ellipse(bx + 54 * s, by + 248 * s, 62 * s, 17 * s, 0, 0, 6.29); ctx.fill();
+  ctx.save();
+  ctx.translate(bx, y); ctx.scale(s, s);
+  // Envelope with candy stripes.
+  ctx.save();
+  ctx.beginPath(); ctx.arc(0, 0, 84, 0, 6.29); ctx.clip();
+  ctx.fillStyle = colors[0]; ctx.fillRect(-84, -84, 168, 168);
+  ctx.fillStyle = colors[1];
+  ctx.beginPath(); ctx.ellipse(0, 0, 52, 86, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = colors[2];
+  ctx.beginPath(); ctx.ellipse(0, 0, 24, 86, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  ctx.beginPath(); ctx.ellipse(-34, -38, 26, 40, 0.5, 0, 6.29); ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(74,20,90,.35)'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(0, 0, 84, 0, 6.29); ctx.stroke();
+  star(ctx, 0, -6, 24, '#ffd54f', Math.sin(time + phase) * 0.25);
+  // Taper, ropes and basket.
+  ctx.fillStyle = colors[0];
+  ctx.beginPath();
+  ctx.moveTo(-34, 72); ctx.lineTo(34, 72); ctx.lineTo(18, 104); ctx.lineTo(-18, 104);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#6d3f16'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  for (const dx of [-17, 17]) {
+    ctx.beginPath(); ctx.moveTo(dx, 100); ctx.lineTo(dx * 1.5, 132); ctx.stroke();
+  }
+  ctx.fillStyle = '#b97e35';
+  rr(ctx, -30, 130, 60, 44, 10); ctx.fill();
+  ctx.fillStyle = '#8d5a2b';
+  rr(ctx, -30, 130, 60, 13, 6); ctx.fill();
+  star(ctx, 0, 154, 11, '#ffd54f');
+  ctx.restore();
+}
+function drawBalloons(ctx, cam, view, time) {
+  for (const b of BALLOONS) {
+    const bx = b.x + Math.sin(time * 0.07 + b.phase) * 185;
+    if (bx < cam.x - 220 || bx > cam.x + view.w + 220 ||
+        b.y < cam.y - 320 || b.y > cam.y + view.h + 160) continue;
+    drawBalloon(ctx, bx, b.y, b.s, b.colors, time, b.phase);
+  }
+}
+
+// Drifting candy petals in the breeze (screen-space, always gentle).
+function drawPetals(ctx, cam, view, time) {
+  const colors = ['#ff9ecb', '#ffd54f', '#ffffff', '#b3e5fc', '#f8bbd0'];
+  for (let i = 0; i < 26; i++) {
+    const px = cam.x + (((i * 197 + time * (24 + (i % 3) * 9)) % (view.w + 70)) + view.w + 70) % (view.w + 70) - 35;
+    const py = cam.y + (((i * 149 + time * 33) % (view.h + 70)) + view.h + 70) % (view.h + 70) - 35;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(time * 1.6 + i * 2.1);
+    ctx.globalAlpha = 0.4;
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.beginPath(); ctx.ellipse(0, 0, 8, 4.5, 0, 0, 6.29); ctx.fill();
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
 // ---------- characters ----------
 export function drawGirl(ctx, x, y, s, dir, phase, riding) {
   // Pink-haired heroine with blue eyes and a unicorn hair ornament.
@@ -606,6 +765,7 @@ export function drawWorld(ctx, state, view) {
   for (const h of world.houses) house(ctx, h);
   castle(ctx, 1700, 520);
   gate(ctx, 1500, 1180);
+  drawFerrisWheel(ctx, time);
   // Lamps.
   LAMPS.forEach(([x, y], i) => {
     const lit = state.lampsLit.has(i);
@@ -664,10 +824,13 @@ export function drawWorld(ctx, state, view) {
     drawCart(ctx, p.x + 118 * p.dir, p.y + 10, 0.82, p.dir, 0);
   }
   for (const t of sortedTrees) if (t.y >= state.player.y) lollipopTree(ctx, t, time);
+  // Balloons float above the world; petals drift on the breeze.
+  drawBalloons(ctx, cam, view, time);
+  drawPetals(ctx, cam, view, time);
   // Landmark labels (big pills) when on screen.
   for (const lm of LANDMARKS) {
     if (lm.x < cam.x - 160 || lm.x > cam.x + view.w + 160 || lm.y < cam.y - 200 || lm.y > cam.y + view.h + 80) continue;
-    const yOff = lm.id === 'lighthouse' ? -330 : lm.id === 'castle' ? -268 : lm.id === 'falls' ? -392 : lm.id === 'gate' ? -196 : -168;
+    const yOff = lm.id === 'lighthouse' ? -330 : lm.id === 'castle' ? -268 : lm.id === 'falls' ? -392 : lm.id === 'ferris' ? -262 : lm.id === 'gate' ? -196 : -168;
     pill(ctx, lm.x, lm.y + yOff, `${lm.icon} ${lm.name}`, 27, 'rgba(74,20,90,.85)');
   }
   // Objective beacon.
@@ -775,6 +938,25 @@ export function drawMinimap(ctx, state, view, big = false) {
   ctx.beginPath(); ctx.ellipse(sx(ISLAND.cx), sy(ISLAND.cy), (ISLAND.rx / WORLD.w) * w, (ISLAND.ry / WORLD.h) * h, 0, 0, 6.29); ctx.fill();
   ctx.fillStyle = '#7ed957';
   ctx.beginPath(); ctx.ellipse(sx(ISLAND.cx), sy(ISLAND.cy), ((ISLAND.rx - 78) / WORLD.w) * w, ((ISLAND.ry - 78) / WORLD.h) * h, 0, 0, 6.29); ctx.fill();
+  if (big) {
+    // District tints + lollipop-tree dots so no meadow reads as empty.
+    const tints = [[700, 620, 430, 'rgba(67,160,71,.25)'], [820, 1420, 400, 'rgba(255,183,213,.3)'],
+      [1700, 520, 380, 'rgba(206,147,216,.25)'], [2620, 1780, 430, 'rgba(255,224,130,.5)'],
+      [2750, 1050, 330, 'rgba(179,229,252,.35)'], [2880, 430, 300, 'rgba(255,213,79,.25)'],
+      [1180, 1820, 360, 'rgba(179,229,252,.3)'], [1080, 900, 300, 'rgba(255,158,203,.25)']];
+    for (const [tx, ty, tr, tc] of tints) {
+      ctx.fillStyle = tc;
+      ctx.beginPath(); ctx.ellipse(sx(tx), sy(ty), (tr / WORLD.w) * w, (tr * 0.72 / WORLD.h) * h, 0, 0, 6.29); ctx.fill();
+    }
+    if (state.world) {
+      for (const t of state.world.trees) {
+        ctx.fillStyle = t.color;
+        ctx.beginPath(); ctx.arc(sx(t.x), sy(t.y), 5.5, 0, 6.29); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.85)';
+        ctx.beginPath(); ctx.arc(sx(t.x) - 2, sy(t.y) - 2, 2, 0, 6.29); ctx.fill();
+      }
+    }
+  }
   // River.
   ctx.strokeStyle = '#8d5a2b'; ctx.lineWidth = big ? 17 : 7; ctx.lineCap = 'round';
   ctx.beginPath();
@@ -798,11 +980,33 @@ export function drawMinimap(ctx, state, view, big = false) {
   }
   ctx.setLineDash([]);
   for (const lm of LANDMARKS) {
-    ctx.fillStyle = lm.color;
-    ctx.beginPath(); ctx.arc(sx(lm.x), sy(lm.y), big ? 15 : 8, 0, 6.29); ctx.fill();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = big ? 4 : 2.5; ctx.stroke();
+    if (lm.id === 'ferris' && big) {
+      // The wheel itself on the map: pink rim, spokes, candy cabins.
+      const fx = sx(lm.x), fy = sy(lm.y), fr = 30;
+      ctx.strokeStyle = '#ff4081'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(fx, fy, fr, 0, 6.29); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 3.5;
+      for (let i = 0; i < 4; i++) {
+        const a = state.time * 0.16 + (i * Math.PI) / 2;
+        ctx.beginPath();
+        ctx.moveTo(fx + Math.cos(a) * fr, fy + Math.sin(a) * fr);
+        ctx.lineTo(fx - Math.cos(a) * fr, fy - Math.sin(a) * fr); ctx.stroke();
+      }
+      for (let i = 0; i < 8; i++) {
+        const a = state.time * 0.16 + (i * Math.PI) / 4;
+        ctx.fillStyle = CABIN_COLORS[i];
+        ctx.beginPath();
+        ctx.arc(fx + Math.cos(a) * fr, fy + Math.sin(a) * fr, 7.5, 0, 6.29); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke();
+      }
+      star(ctx, fx, fy, 11, '#ffd54f');
+    } else {
+      ctx.fillStyle = lm.color;
+      ctx.beginPath(); ctx.arc(sx(lm.x), sy(lm.y), big ? 15 : 8, 0, 6.29); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = big ? 4 : 2.5; ctx.stroke();
+    }
     if (big) {
-      const off = { gate: [-86, -40], bridge: [56, 44], harbor: [8, -38], falls: [0, 42], village: [-30, 44] }[lm.id] ?? [0, -34];
+      const off = { gate: [-120, -16], bridge: [56, 44], harbor: [8, -38], falls: [0, 42], village: [-30, 44], ferris: [0, -52] }[lm.id] ?? [0, -34];
       pill(ctx, sx(lm.x) + off[0], sy(lm.y) + off[1], `${lm.icon} ${lm.name}`, 25, 'rgba(74,20,90,.88)');
     }
   }
@@ -811,6 +1015,33 @@ export function drawMinimap(ctx, state, view, big = false) {
     if (state.gemsTaken && state.gemsTaken.has(i)) return;
     gemShape(ctx, sx(gem.x), sy(gem.y), big ? 19 : 11, gem.color);
   });
+  if (big) {
+    // Balloon icons where the balloons drift + a compass rose.
+    for (const b of BALLOONS) {
+      const bx = sx(b.x + Math.sin(state.time * 0.07 + b.phase) * 185), by = sy(b.y);
+      ctx.fillStyle = b.colors[0];
+      ctx.beginPath(); ctx.arc(bx, by, 17, 0, 6.29); ctx.fill();
+      ctx.fillStyle = b.colors[1];
+      ctx.beginPath(); ctx.ellipse(bx, by, 9, 17, 0, 0, 6.29); ctx.fill();
+      ctx.fillStyle = '#b97e35';
+      rr(ctx, bx - 7, by + 20, 14, 11, 3); ctx.fill();
+    }
+    const cxp = x + w - 58, cyp = y + h - 150;
+    ctx.fillStyle = 'rgba(74,20,90,.85)';
+    ctx.beginPath(); ctx.arc(cxp, cyp, 42, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3.5; ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 - Math.PI / 2;
+      ctx.fillStyle = i === 0 ? '#ff4081' : '#ffd54f';
+      ctx.beginPath();
+      ctx.moveTo(cxp + Math.cos(a) * 34, cyp + Math.sin(a) * 34);
+      ctx.lineTo(cxp + Math.cos(a + 2.2) * 11, cyp + Math.sin(a + 2.2) * 11);
+      ctx.lineTo(cxp + Math.cos(a - 2.2) * 11, cyp + Math.sin(a - 2.2) * 11);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = '#fff'; ctx.font = font(24); ctx.textAlign = 'center';
+    ctx.fillText('N', cxp, cyp - 50);
+  }
   const target = questTarget(state);
   if (target) star(ctx, sx(target[0]), sy(target[1]), big ? 30 : 17, '#ffd54f', state.time * 2);
   // Player dot with white ring.

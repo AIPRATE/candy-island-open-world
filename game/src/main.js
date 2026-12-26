@@ -1,14 +1,15 @@
 // Candy Island — a pink-haired unicorn explorer's open world.
 // Walk or ride across one big candy island, follow the quest chain through
-// nine landmarks, and light the lighthouse at sunset. Side quest: hunt the
-// five rainbow gems to wake Rainbow Falls (rainbow arch + fireworks).
-// NPCs wander their home spots, the day cycles dawn->dusk with fireflies,
-// and the unicorn cart leaves a rainbow trail.
+// ten landmarks (including the turning Candy Ferris Wheel), and light the
+// lighthouse at sunset. Side quest: hunt the five rainbow gems to wake
+// Rainbow Falls (rainbow arch + fireworks). NPCs wander their home spots,
+// the day cycles dawn->dusk with fireflies, candy balloons drift overhead,
+// petals float on the breeze, and the unicorn cart leaves a rainbow trail.
 // Controls: WASD/arrows move · E/F mount cart · Shift dash · Space talk ·
 // M map · H help · P pause · N sound · R restart after winning.
 // Screenshot poses: ?shot=start|play|map|end
 
-import { WORLD, NPCS, STAR_SPOTS, LAMPS, GEMS, FALLS, QUESTS, STR, T } from './config.js';
+import { WORLD, NPCS, STAR_SPOTS, LAMPS, GEMS, FALLS, FERRIS, QUESTS, STR, T } from './config.js';
 import { buildWorld, solids, walkable } from './world.js';
 import { drawWorld, drawHUD, drawMinimap, drawTitle, drawWin, drawHelp, questTarget } from './render.js';
 import { ensureAudio, startMusic, sfx, toggleMute } from './audio.js';
@@ -159,6 +160,15 @@ function toggleMount() {
 }
 function interact() {
   const p = state.player;
+  // The ferris wheel plaza: Space by the ticket booth for a little show.
+  if (Math.hypot(p.x - FERRIS.x, p.y - (FERRIS.y + 185)) < 240) {
+    say(T('Candy Ferris Wheel', '糖果摩天轮'),
+        T('The great wheel turns all day and balloons drift overhead — what a view of the island!',
+          '大摩天轮整天转个不停，热气球在头顶飘着——整座岛的风景都看得见！'), 5);
+    burst(FERRIS.x, FERRIS.y, 22);
+    sfx.pop();
+    return;
+  }
   for (const npc of state.npcs) {
     if (Math.hypot(p.x - npc.x, p.y - npc.y) < 130) {
       say(npc.name, DIALOGUE[npc.id], 5);
